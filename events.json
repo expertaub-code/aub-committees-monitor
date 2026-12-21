@@ -1,0 +1,33 @@
+{
+  "_як_заповнювати": "Додайте захід у список events. Обов'язкові поля: date (РРРР-ММ-ДД) і title. Решта необов'язкові: end — дата закінчення; place — місце або «онлайн»; organizer — організатор; url — посилання на анонс чи реєстрацію; committees — id комітетів (oblik, komunikatsii, nebank-kredyt, eksport, compliance-banky, compliance-nbfu, ipoteka, dokumentarni, msb, ryzyky, kiber, platizhnyi), порожній список означає «для всіх»; added — дата внесення (щоб захід позначився як «нове»). Захід зникає з сайту наступного дня після закінчення.",
+  "_приклад": {
+    "date": "2027-02-18",
+    "end": "2027-02-19",
+    "title": "Назва форуму або конференції",
+    "place": "Київ",
+    "organizer": "Організатор",
+    "url": "https://посилання-на-анонс",
+    "committees": ["platizhnyi", "kiber"],
+    "added": "2026-12-21"
+  },
+  "events": [
+    {
+      "date": "2027-05-26",
+      "title": "XV Ukrainian Cash Forum – 2027: готівковий обіг, Cash Management, інкасація, безпека",
+      "place": "Київ",
+      "organizer": "Business Format",
+      "url": "https://business-format.com.ua/xv-ukrainian-cash-forum-2027/",
+      "committees": ["platizhnyi", "kiber", "ryzyky"],
+      "added": "2026-12-21"
+    },
+    {
+      "date": "2027-09-09",
+      "title": "Power Payment Summit 2027: банки, фінтех і платіжні провайдери (офлайн і онлайн)",
+      "place": "Київ",
+      "organizer": "за даними Fintech Garden",
+      "url": "https://fintech.garden/events/power-payment-summit-2027/",
+      "committees": ["platizhnyi", "kiber", "komunikatsii"],
+      "added": "2026-12-21"
+    }
+  ]
+}

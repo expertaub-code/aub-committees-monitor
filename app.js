@@ -12,6 +12,7 @@
     { id: 'discussion', label: 'Обговорення проєктів', color: 'var(--c-discussion)' },
     { id: 'law', label: 'Законодавство (ВРУ, КМУ)', color: 'var(--c-law)' },
     { id: 'nbu', label: 'Новини НБУ', color: 'var(--c-nbu)' },
+    { id: 'aub', label: 'Новини АУБ', color: 'var(--c-aub)' },
     { id: 'events', label: 'Події та форуми', color: 'var(--c-events)' },
     { id: 'media', label: 'Медіа', color: 'var(--c-media)' }
   ];
@@ -28,6 +29,8 @@
   P.items.forEach(function (it) {
     it.date = parseD(it.d) || parseD(it.fs);
     it.first = parseD(it.fs);
+    it.evDate = it.ev ? parseD(it.ev + 'T00:00') : null;
+    it.evEnd = it.ee ? parseD(it.ee + 'T00:00') : null;
     it.rel = {};
     it.r.forEach(function (r) { it.rel[r[0]] = { score: r[1], m: r[2] ? r[2].split('; ') : [] }; });
   });
@@ -71,6 +74,36 @@
   }
   function byDateDesc(a, b) { return (b.date || 0) - (a.date || 0); }
 
+  var today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  var MON = ['січ', 'лют', 'бер', 'квіт', 'трав', 'черв', 'лип', 'серп', 'вер', 'жовт', 'лист', 'груд'];
+  function isUpcoming(it) {
+    if (it.c !== 'events' || !it.up) return false;
+    if (it.evDate) return (it.evEnd || it.evDate) >= today;
+    return it.date && it.date >= daysAgo(30); // анонс без дати — актуальний місяць
+  }
+  function byEvent(a, b) {
+    if (a.evDate && b.evDate) return a.evDate - b.evDate;
+    if (a.evDate) return -1;
+    if (b.evDate) return 1;
+    return byDateDesc(a, b);
+  }
+  function upcomingFor(ci) {
+    return P.items.filter(function (it) { return isUpcoming(it) && (ci == null || it.rel[ci]); }).sort(byEvent);
+  }
+  function evHtml(it, ci) {
+    var d = it.evDate;
+    var badge = d
+      ? '<div class="evd"><b>' + d.getDate() + (it.evEnd && +it.evEnd !== +d ? '–' + it.evEnd.getDate() : '') + '</b><span>' + MON[d.getMonth()] + ' ' + d.getFullYear() + '</span></div>'
+      : '<div class="evd tbd"><span>дата<br>уточн.</span></div>';
+    var names = Object.keys(it.rel).map(function (k) { return P.committees[k].short; });
+    var who = it.manual ? (it.p || 'Календар заходів') : (it.s + (it.p ? ' · ' + it.p : ''));
+    return '<li class="item ev">' + badge + '<div class="body">' +
+      '<div class="meta"><span>' + esc(who) + '</span>' + (it.manual ? '<span class="cat" style="background:var(--accent)">календар АУБ</span>' : '<span>анонс від ' + fmtDate(it.date) + '</span>') + '</div>' +
+      (it.u ? '<a class="title" href="' + esc(it.u) + '" target="_blank" rel="noopener">' + esc(it.t) + '</a>' : '<span class="title">' + esc(it.t) + '</span>') +
+      (names.length && names.length < P.committees.length ? '<div class="chips">' + names.slice(0, 5).map(function (n) { return '<span class="chip">' + esc(n) + '</span>'; }).join('') + '</div>' : (names.length ? '<div class="chips"><span class="chip">для всіх комітетів</span></div>' : '')) +
+      '</div></li>';
+  }
+
   function itemsFor(ci) {
     return P.items.filter(function (it) { return it.rel[ci]; });
   }
@@ -90,14 +123,14 @@
   function renderNav() {
     nav.innerHTML = P.committees.map(function (c, ci) {
       var list = itemsFor(ci);
-      var week = list.filter(function (it) { return it.date && it.date >= daysAgo(7); }).length;
+      var week = list.filter(function (it) { return it.date && it.date >= daysAgo(7) && it.date <= now && it.c !== 'events'; }).length;
       var nw = list.filter(function (it) { return isNew(it, c.id); }).length;
       return '<a class="nav-item" data-view="' + esc(c.id) + '" href="#' + esc(c.id) + '" title="' + esc(c.name) + '">' +
         '<span>' + esc(c.short) + '</span>' +
         (nw ? '<b class="newb" title="Нових з останнього перегляду">+' + nw + '</b>' : '') +
         '<b class="cnt" title="За 7 днів">' + week + '</b></a>';
     }).join('');
-    var ev = P.items.filter(function (it) { return it.c === 'events' && it.date >= daysAgo(30); }).length;
+    var ev = upcomingFor(null).length;
     document.getElementById('cnt-events').textContent = ev || '';
   }
 
@@ -137,17 +170,23 @@
     var counts = { all: base.length };
     CATS.forEach(function (k) { counts[k.id] = 0; });
     base.forEach(function (it) { counts[it.c] = (counts[it.c] || 0) + 1; });
-    var list = state.cat === 'all' ? base : base.filter(function (it) { return it.c === state.cat; });
-    list.sort(state.sort === 'score'
+    var list = state.cat === 'all' ? base.filter(function (it) { return it.c !== 'events'; }) : base.filter(function (it) { return it.c === state.cat; });
+    if (state.cat === 'events') list = all.filter(function (it) { return it.c === 'events' && (!q || it.t.toLowerCase().indexOf(q) >= 0); });
+    if (state.cat === 'events') list.sort(function (a, b) { return (isUpcoming(b) - isUpcoming(a)) || byEvent(a, b); }); else list.sort(state.sort === 'score'
       ? function (a, b) { return (b.rel[ci].score - a.rel[ci].score) || byDateDesc(a, b); }
       : byDateDesc);
 
-    var top = all.filter(function (it) { return it.date && it.date >= daysAgo(7) && it.c !== 'media'; })
+    var top = all.filter(function (it) { return it.date && it.date >= daysAgo(7) && it.date <= now && it.c !== 'media' && it.c !== 'events'; })
       .sort(function (a, b) { return (b.rel[ci].score - a.rel[ci].score) || byDateDesc(a, b); }).slice(0, 5);
 
     var h = '<h1>' + esc(c.name) + '</h1>' +
       '<div class="sub">Комітет створено ' + esc(c.created) + ' · матеріалів за ' + state.days + ' дн.: ' + base.length + '</div>';
 
+    var upc = upcomingFor(ci);
+    if (state.cat === 'all' && !q && !state.onlyNew && upc.length) {
+      h += '<h2>Найближчі заходи</h2><ul class="list">' + upc.slice(0, 4).map(function (it) { return evHtml(it, ci); }).join('') + '</ul>' +
+        (upc.length > 4 ? '<div class="sub"><a href="#" data-cat-go="events">Усі заходи для комітету (' + upc.length + ') →</a></div>' : '');
+    }
     if (state.cat === 'all' && !q && !state.onlyNew && top.length) {
       h += '<h2>Головне за тиждень (офіційні джерела)</h2><ul class="list top5">' + top.map(function (it) { return itemHtml(it, ci, c.id); }).join('') + '</ul>';
     }
@@ -170,13 +209,16 @@
       '</div>';
 
     h += list.length
-      ? '<ul class="list">' + list.map(function (it) { return itemHtml(it, ci, c.id); }).join('') + '</ul>'
+      ? '<ul class="list">' + list.map(function (it) { return it.c === 'events' && (isUpcoming(it) || it.manual) ? evHtml(it, ci) : itemHtml(it, ci, c.id); }).join('') + '</ul>'
       : '<div class="empty">За обраними умовами матеріалів немає. Спробуйте збільшити період або вибрати «Усе».</div>';
 
     h += '<div class="note">Матеріали відібрано автоматично за ключовими словами комітету (файл <code>committees.json</code>). ' +
       'Позначка «нове» — з’явилося після вашого попереднього відкриття цієї вкладки.</div>';
     main.innerHTML = h;
 
+    main.querySelectorAll('[data-cat-go]').forEach(function (a) {
+      a.onclick = function (e) { e.preventDefault(); state.cat = a.getAttribute('data-cat-go'); renderCommittee(ci); };
+    });
     main.querySelectorAll('.tab').forEach(function (b) {
       b.onclick = function () { state.cat = b.getAttribute('data-cat'); renderCommittee(ci); };
     });
@@ -216,9 +258,13 @@
   function renderOverview() {
     var h = '<h1>Огляд по комітетах</h1><div class="sub">Кількість релевантних матеріалів за 7 днів і нових з вашого останнього перегляду. Натисніть картку, щоб відкрити комітет.</div>';
     h += '<div class="legend">' + CATS.map(function (k) { return '<span><i style="background:' + k.color + '"></i>' + esc(k.label) + '</span>'; }).join('') + '</div>';
+    var up = upcomingFor(null);
+    h += '<h2>Найближчі форуми та заходи</h2>' + (up.length
+      ? '<ul class="list">' + up.slice(0, 5).map(function (it) { return evHtml(it, null); }).join('') + '</ul>' + (up.length > 5 ? '<div class="sub"><a href="#events">Усі заплановані заходи (' + up.length + ') →</a></div>' : '')
+      : '<div class="empty">Анонсів заходів поки не знайдено. Додайте відомі заходи у файл events.json.</div>');
     h += '<h2>Комітети</h2><div class="grid">' + P.committees.map(function (c, ci) {
       var list = itemsFor(ci);
-      var week = list.filter(function (it) { return it.date && it.date >= daysAgo(7); });
+      var week = list.filter(function (it) { return it.date && it.date >= daysAgo(7) && it.date <= now && it.c !== 'events'; });
       var nw = list.filter(function (it) { return isNew(it, c.id); }).length;
       var official = week.filter(function (it) { return it.c !== 'media'; }).length;
       var top = week.slice().sort(function (a, b) { return (b.rel[ci].score - a.rel[ci].score) || byDateDesc(a, b); }).slice(0, 3);
@@ -228,8 +274,8 @@
         (top.length ? '<ul>' + top.map(function (it) { return '<li>' + esc(it.t) + '</li>'; }).join('') + '</ul>' : '<div class="sub">За тиждень нічого релевантного</div>') +
         '</div>';
     }).join('') + '</div>';
-    var ev = P.items.filter(function (it) { return it.c === 'events' && it.date >= daysAgo(14); }).sort(byDateDesc).slice(0, 6);
-    if (ev.length) h += '<h2>Найближчі події та форуми (згадки за 2 тижні)</h2><ul class="list">' + ev.map(function (it) { return itemHtml(it, null); }).join('') + '</ul>';
+    var aub = P.items.filter(function (it) { return it.s === 'АУБ' && it.date >= daysAgo(14); }).sort(byDateDesc).slice(0, 6);
+    if (aub.length) h += '<h2>Новини АУБ</h2><ul class="list">' + aub.map(function (it) { return itemHtml(it, null); }).join('') + '</ul>';
     main.innerHTML = h;
     main.querySelectorAll('.card').forEach(function (el) {
       el.onclick = function () { location.hash = el.getAttribute('data-go'); };
@@ -237,12 +283,14 @@
   }
 
   function renderEvents() {
-    var ev = P.items.filter(function (it) { return it.c === 'events'; }).sort(byDateDesc);
-    var h = '<h1>Події та форуми</h1><div class="sub">Форуми, конференції, круглі столи, засідання та зустрічі, згадані в НБУ, ВРУ, Кабміні та медіа за ' + P.windowDays + ' днів. Під кожною подією — комітети, яким вона може бути цікава.</div>';
-    h += ev.length ? '<ul class="list" style="margin-top:16px">' + ev.map(function (it) { return itemHtml(it, null, 'events'); }).join('') + '</ul>' : '<div class="empty">Подій не знайдено</div>';
+    var up = upcomingFor(null);
+    var dated = up.filter(function (it) { return it.evDate; });
+    var tbd = up.filter(function (it) { return !it.evDate; });
+    var h = '<h1>Форуми та заходи</h1><div class="sub">Заплановані форуми, конференції, круглі столи й засідання для фінансового сектору. Джерела: календар заходів АУБ (файл events.json) та анонси НБУ, ВРУ, АУБ і медіа, у яких знайдено дату або слова «відбудеться», «реєстрація» тощо. Під кожним заходом вказано, яким комітетам він може бути цікавий.</div>';
+    h += '<h2>Заплановані (' + dated.length + ')</h2>' + (dated.length ? '<ul class="list">' + dated.map(function (it) { return evHtml(it, null); }).join('') + '</ul>' : '<div class="empty">Заходів з відомою датою поки немає</div>');
+    if (tbd.length) h += '<h2>Анонси без точної дати (' + tbd.length + ')</h2><ul class="list">' + tbd.map(function (it) { return evHtml(it, null); }).join('') + '</ul>';
     main.innerHTML = h;
   }
-
   // ---------- маршрутизація ----------
   var current = null;
   function route() {

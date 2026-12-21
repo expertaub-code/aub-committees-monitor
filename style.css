@@ -2,7 +2,7 @@
 :root{
   --bg:#f3f6f7; --panel:#fff; --ink:#1f2024; --muted:#666; --line:#dcdcdc;
   --accent:#1f5a33; --accent-dark:#17442a; --accent-2:#e8f1eb; --new:#c2410c; --new-bg:#fff1e8;
-  --c-acts:#1f5a33; --c-discussion:#7c3aed; --c-law:#0e7490; --c-nbu:#2563eb; --c-events:#b45309; --c-media:#767676;
+  --c-acts:#1e3a5f; --c-aub:#1f5a33; --c-discussion:#7c3aed; --c-law:#0e7490; --c-nbu:#2563eb; --c-events:#b45309; --c-media:#767676;
 }
 *{box-sizing:border-box}
 body{margin:0;font-family:"Open Sans","Helvetica Neue",Helvetica,Arial,sans-serif;color:var(--ink);background:var(--bg);font-size:14px;line-height:1.45}
@@ -82,3 +82,12 @@ h2{font-size:15px;margin:26px 0 10px;text-transform:uppercase;letter-spacing:.6p
   .main{padding:16px}
   .updated{display:none}
 }
+
+/* заходи */
+.item.ev{align-items:flex-start}
+.evd{flex:none;width:64px;text-align:center;border:1px solid var(--accent);border-radius:6px;overflow:hidden;background:#fff}
+.evd b{display:block;background:var(--accent);color:#fff;font-family:Montserrat,Arial,sans-serif;font-size:18px;padding:4px 0}
+.evd span{display:block;font-size:11px;color:var(--accent-dark);padding:3px 2px;line-height:1.2}
+.evd.tbd{border-style:dashed}
+.evd.tbd span{padding:8px 2px;color:var(--muted)}
+.sub a{color:var(--accent);font-weight:600}
