@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Моніторинг для комітетів АУБ</title>
+<meta name="claude:search" content="Портал моніторингу регуляторних новин для профільних комітетів банківської асоціації. Окрема вкладка для кожного комітету з актами та новинами НБУ, обговореннями проєктів, законодавством ВРУ і КМУ, подіями та медіа. Можна фільтрувати за категорією і періодом, шукати та копіювати дайджест. Зелена шапка, бокове меню комітетів, картки огляду.">
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@500;600;700&family=Open+Sans:wght@400;600;700&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <button class="burger" id="burger" aria-label="Меню">☰</button>
+  <div class="brand">
+    <div class="brand-title" id="portalTitle">Моніторинг для комітетів АУБ</div>
+    <div class="brand-sub">НБУ · Верховна Рада · Кабмін · обговорення · події · медіа</div>
+  </div>
+  <div class="updated" id="updated"></div>
+</header>
+
+<div class="layout">
+  <nav class="side" id="side">
+    <a class="nav-item" data-view="overview" href="#overview"><span>Огляд</span></a>
+    <a class="nav-item" data-view="events" href="#events"><span>Події та форуми</span><b class="cnt" id="cnt-events"></b></a>
+    <div class="side-head">Комітети</div>
+    <div id="navCommittees"></div>
+    <div class="side-foot">
+      Матеріали відібрано автоматично з сайтів НБУ, Верховної Ради, Кабміну та медіа. Час оновлення — у шапці.
+    </div>
+  </nav>
+
+  <main class="main" id="main"></main>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script src="data.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

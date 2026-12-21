@@ -1,0 +1,58 @@
+name: Оновлення даних і сайту
+
+on:
+  schedule:
+    # кожні 3 години з 07:00 до 22:00 за Києвом (UTC+2)
+    - cron: '0 5,8,11,14,17,20 * * *'
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths-ignore: ['data.js', 'store.json']
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: update
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: windows-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Київський час
+        shell: powershell
+        run: tzutil /s "FLE Standard Time"
+
+      - name: Збір даних
+        shell: powershell
+        run: .\collect.ps1
+
+      - name: Зберегти дані в репозиторії
+        shell: bash
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898699+github-actions[bot]@users.noreply.github.com"
+          git add data.js store.json
+          git diff --cached --quiet || git commit -m "Оновлення даних $(date -u '+%Y-%m-%d %H:%M') UTC"
+          git push
+
+      - name: Підготувати сайт
+        shell: bash
+        run: |
+          mkdir _site
+          cp index.html app.js style.css data.js .nojekyll _site/
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+      - id: deploy
+        uses: actions/deploy-pages@v4
