@@ -1,11 +1,13 @@
-﻿# Збирач даних для порталу «Моніторинг для комітетів АУБ»
+﻿# Збирач даних для порталу «Новини для комітетів АУБ»
 # Джерела: НБУ (нормативні акти + новини/обговорення), Верховна Рада (новини + новини комітетів),
 #          Кабмін (RSS), Google News (тематичні запити кожного комітету + запити про події/форуми).
 # Результат: data.js (його читає index.html), store.json (накопичувальна база), log.txt
-# Запуск:  powershell -ExecutionPolicy Bypass -File collect.ps1 [-NoGoogle] [-Open]
+# Запуск:  powershell -ExecutionPolicy Bypass -File collect.ps1 [-NoGoogle] [-Rebuild] [-Open]
+#   -Rebuild  нічого не завантажувати, лише заново відібрати новини з store.json
 
 param(
     [switch]$NoGoogle,
+    [switch]$Rebuild,
     [switch]$Open
 )
 
@@ -59,15 +61,10 @@ function New-UaDate($d, $mon, $y, $hh = 0, $mm = 0) {
 }
 
 function Parse-RssDate([string]$s) {
-    $m = [regex]::Match($s, '(\d{1,2}) (\w{3}) (\d{4}) (\d{2}):(\d{2})')
-    if (-not $m.Success) { return $null }
-    try {
-        $utc = [datetime]::ParseExact(("{0} {1} {2} {3}:{4}" -f $m.Groups[1].Value.PadLeft(2,'0'), $m.Groups[2].Value, $m.Groups[3].Value, $m.Groups[4].Value, $m.Groups[5].Value), 'dd MMM yyyy HH:mm', $Inv)
-        if ($s -match 'GMT|\+0000|UTC') { return $utc.ToLocalTime() }
-        return $utc
-    } catch { return $null }
+    $dto = [DateTimeOffset]::MinValue
+    if ([DateTimeOffset]::TryParse($s.Trim(), $Inv, [Globalization.DateTimeStyles]::AssumeUniversal, [ref]$dto)) { return $dto.LocalDateTime }
+    return $null
 }
-
 function New-Rec($source, $publisher, $title, $url, $date, $tags, $kind) {
     [pscustomobject]@{ Source=$source; Publisher=$publisher; Title=$title; Url=$url; Date=$date; Tags=$tags; Kind=$kind }
 }
@@ -151,6 +148,26 @@ function Get-Rada {
 
 function Get-Kmu { Parse-Rss (Get-Web 'https://www.kmu.gov.ua/api/rss') 'Кабмін' 'kmu' }
 
+function Get-Feeds {
+    # прямі RSS видань: на відміну від Google News дають справжні посилання на статті
+    $out = New-Object System.Collections.ArrayList
+    foreach ($f in $cfg.rssFeeds) {
+        try {
+            $r = Invoke-WebRequest $f.url -UseBasicParsing -UserAgent 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/120 Safari/537.36' -TimeoutSec 20
+            $ms = New-Object IO.MemoryStream
+            $r.RawContentStream.Position = 0
+            $r.RawContentStream.CopyTo($ms)
+            $xml = [Text.Encoding]::UTF8.GetString($ms.ToArray()).TrimStart([char]0xFEFF).Trim()
+            foreach ($x in (Parse-Rss $xml 'Медіа' 'rss')) {
+                $x.Publisher = $f.name
+                if ($f.official) { $x.Source = $f.name; $x.Kind = 'official' }
+                [void]$out.Add($x)
+            }
+        } catch { $script:errors += "RSS $($f.name): тимчасово недоступно" }
+    }
+    return $out
+}
+
 function Get-Aub {
     # RSS сайту АУБ (WebClient сервер обриває, тому Invoke-WebRequest з браузерним UA)
     $r = Invoke-WebRequest 'https://aub.org.ua/feed/' -UseBasicParsing -UserAgent 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/120 Safari/537.36' -TimeoutSec 60
@@ -167,11 +184,11 @@ function Get-GoogleNews {
     $out = New-Object System.Collections.ArrayList
     $queries = New-Object System.Collections.ArrayList
     foreach ($c in $cfg.committees) { foreach ($q in $c.googleNewsQueries) { [void]$queries.Add(@($q, 'media')) } }
-    foreach ($q in $cfg.eventsQueries) { [void]$queries.Add(@($q, 'events-query')) }
+    
     $n = 0
     foreach ($pair in $queries) {
         $q = $pair[0]; $n++
-        $days = if ($pair[1] -eq 'events-query') { 60 } else { $cfg.googleNewsDays }
+        $days = $cfg.googleNewsDays
         $url = 'https://news.google.com/rss/search?q=' + [Uri]::EscapeDataString("$q when:${days}d") + '&hl=uk&gl=UA&ceid=UA:uk'
         try {
             $r = Parse-Rss (Get-Web $url) 'Медіа' $pair[1]
@@ -187,9 +204,9 @@ function Get-GoogleNews {
 # ---------- збір ----------
 $records = New-Object System.Collections.ArrayList
 $errors = @()
-$collectors = [ordered]@{ 'НБУ: нормативні акти' = 'Get-NbuActs'; 'НБУ: новини' = 'Get-NbuNews'; 'Верховна Рада' = 'Get-Rada'; 'Кабмін' = 'Get-Kmu'; 'АУБ' = 'Get-Aub'; 'Google News' = 'Get-GoogleNews' }
+$collectors = [ordered]@{ 'НБУ: нормативні акти' = 'Get-NbuActs'; 'НБУ: новини' = 'Get-NbuNews'; 'Верховна Рада' = 'Get-Rada'; 'Кабмін' = 'Get-Kmu'; 'АУБ' = 'Get-Aub'; 'RSS видань' = 'Get-Feeds'; 'Google News' = 'Get-GoogleNews' }
 foreach ($k in $collectors.Keys) {
-    if ($NoGoogle -and $k -eq 'Google News') { continue }
+    if ($Rebuild -or ($NoGoogle -and $k -eq 'Google News')) { continue }
     try {
         $r = & $collectors[$k]
         foreach ($x in $r) { [void]$records.Add($x) }
@@ -226,7 +243,7 @@ foreach ($r in $records) {
         $e = $store[$key]
         if (-not $e.d -and $r.Date) { $e.d = Fmt $r.Date }
         # офіційне джерело важливіше за медіа
-        if ($e.s -eq 'Медіа' -and $r.Source -ne 'Медіа') { $e.s = $r.Source; $e.p = $r.Publisher; $e.u = $r.Url; $e.k = $r.Kind }
+        if ($e.s -eq 'Медіа' -and ($r.Source -ne 'Медіа' -or ($r.Kind -eq 'rss' -and $e.u -like '*news.google.com*'))) { $e.s = $r.Source; $e.p = $r.Publisher; $e.u = $r.Url; $e.k = $r.Kind }
         if ($r.Tags -and -not $e.g) { $e.g = $r.Tags }
         if ($e.k -eq 'media' -and $r.Kind -eq 'events-query') { $e.k = 'events-query' }
     } else {
@@ -261,164 +278,137 @@ foreach ($key in $store.Keys) {
 [void]$sbS.Append('}')
 [IO.File]::WriteAllText($storePath, $sbS.ToString(), (New-Object Text.UTF8Encoding $false))
 
-# ---------- категорії та релевантність ----------
-# ---------- категорії та релевантність ----------
-$opts = [Text.RegularExpressions.RegexOptions]'IgnoreCase, Compiled'
-$reEvents = New-Object Regex ('форум\w*|конференц\w*|кругл\w* стол\w*|кругл\w* стіл|вебінар\w*|саміт\w*|семінар\w*|воркшоп\w*|панельн\w* дискус\w*|засіданн\w*|Fintech Awards|хакатон\w*|\bFinTech Week\b|summit|conference|forum'), $opts
-$reAnnounce = New-Object Regex ('відбуд\w*|запрошу\w*|реєстрац\w*|анонс\w*|пройде|пройдуть|стартує|стартують|планує\w* провести|проведе\w*|проводитиме|збер\w* учасник\w*|оголош\w* (набір|прийом)|відкрит\w* реєстрац\w*|save the date'), $opts
-$reDiscuss = New-Object Regex ('обговорен\w*|обговорю\w*|громадськ\w* обговор\w*|консультац\w*|проєкт\w* (постанов|положен|змін|закон|рішен|нормативн)\w*|проект\w* (постанов|положен|змін|закон)\w*|пропозиц\w* до проєкт\w*|для обговорення'), $opts
-$reLaw = New-Object Regex ('законопроєкт\w*|законопроект\w*|\bзакон\w*|Верховн\w* Рад\w*|\bВРУ\b|парламент\w*|депутат\w*|комітет\w* ВР|постанов\w* (Кабмін|КМУ|уряд)\w*|Кабмін\w*|уряд\w* ухвал\w*'), $opts
-$reSector = New-Object Regex ($cfg.sectorPattern, $opts)
-$reTrusted = New-Object Regex ($cfg.trustedPublishers, $opts)
-$reBlocked = New-Object Regex ($cfg.blockedPublishers, $opts)
-$mediaMin = [int]$cfg.mediaMinScore
-$exclude = @($cfg.excludePatterns | ForEach-Object { New-Object Regex ($_, $opts) })
-$mediaExclude = @($cfg.mediaExcludePatterns | Where-Object { $_ } | ForEach-Object { New-Object Regex ($_, $opts) })
-
-# дата заходу з заголовка: «24 грудня», «12–13 лютого 2027», «24.12.2026»
-$reEvDate = New-Object Regex ('(?<!\d)(\d{1,2})(?:\s*[-–—]\s*\d{1,2})?\s+(січня|лютого|березня|квітня|травня|червня|липня|серпня|вересня|жовтня|листопада|грудня)(?:\s+(\d{4}))?'), $opts
-$reEvDate2 = New-Object Regex ('(?<!\d)(\d{1,2})\.(\d{1,2})\.(20\d{2})(?!\d)')
+# ---------- відбір: лише те, що варто надіслати в чат комітету ----------
+$opts = [Text.RegularExpressions.RegexOptions]'IgnoreCase'
+function RX([string]$p) { if ($p) { New-Object Regex ($p, $opts) } else { $null } }
+$reEvents = RX 'форум\w*|конференц\w*|кругл\w* ст(іл|ол)\w*|вебінар\w*|саміт\w*|семінар\w*'
+$reDiscuss = RX 'обговоренн\w*|громадськ\w* обговор\w*|проєкт\w* (постанов|положен|змін)\w*'
+$reLaw = RX 'законопроєкт\w*|законопроект\w*|\bзакон(и|у|ом|ів)?\b|Верховн\w* Рад\w*|\bРада\b'
+$reCourt = RX 'Верховн\w* Суд\w*|Велик\w* Палат\w*'
+$reAllow = RX $cfg.mediaAllow
+$exclude = @($cfg.excludePatterns | ForEach-Object { RX $_ })
+$topics = @($cfg.storyTopics | ForEach-Object { RX $_ })
+$signals = @($cfg.signals | ForEach-Object { [pscustomobject]@{ R=(RX $_.pattern); W=[int]$_.weight } })
+$comms = @($cfg.committees | ForEach-Object { [pscustomobject]@{ Id=$_.id; Core=(RX $_.core); Strong=(RX $_.strong); Context=(RX $_.context); Exclude=(RX $_.exclude) } })
 $today = $now.Date
-function Get-EventDate([string]$title, $pub) {
-    $base = if ($pub) { $pub.Date } else { $today }
-    $m = $reEvDate.Match($title)
-    if ($m.Success) {
-        $mon = Get-UaMonth $m.Groups[2].Value
-        $y = if ($m.Groups[3].Success) { [int]$m.Groups[3].Value } else { $base.Year }
-        try { $dt = Get-Date -Year $y -Month $mon -Day ([int]$m.Groups[1].Value) -Hour 0 -Minute 0 -Second 0 -Millisecond 0 } catch { return $null }
-        if (-not $m.Groups[3].Success -and $dt -lt $base.AddDays(-14)) { $dt = $dt.AddYears(1) }
-        return $dt.Date
-    }
-    $m = $reEvDate2.Match($title)
-    if ($m.Success) { try { return (Get-Date -Year ([int]$m.Groups[3].Value) -Month ([int]$m.Groups[2].Value) -Day ([int]$m.Groups[1].Value)).Date } catch { return $null } }
-    return $null
-}
+$windowCut = $today.AddDays(-[int]$cfg.windowDays)
 
-# Заходи: анонс (майбутня дата в заголовку або слова «відбудеться», «реєстрація»…), а не згадка про подію, що вже минула
-function Get-EventInfo($e, $pub) {
-    if (-not $reEvents.IsMatch($e.t)) { return $null }
-    $ev = Get-EventDate $e.t $pub
-    if ($ev) {
-        if ($ev -ge $today -and $ev -le $today.AddDays(365)) { return @{ ev = $ev.ToString('yyyy-MM-dd'); up = $true } }
-        if ($pub -and $ev -ge $pub.Date) { return @{ ev = $ev.ToString('yyyy-MM-dd'); up = $false } }  # анонс, захід уже відбувся
-        return $null
-    }
-    # анонс без дати в заголовку — актуальний 14 днів від публікації
-    if ($reAnnounce.IsMatch($e.t) -and $pub -and $pub -ge $today.AddDays(-14)) { return @{ ev = ''; up = $true } }
-    return $null
-}
-
-function Get-Category($e, $evInfo) {
-    $t = "$($e.t) $($e.g)"
+function Get-Category($e) {
     if ($e.k -eq 'nbu-act') { return 'acts' }
-    if ($e.k -eq 'nbu-discussion') { return 'discussion' }
-    if ($evInfo) { return 'events' }
-    if ($reDiscuss.IsMatch($t)) { return 'discussion' }
+    if ($e.k -eq 'nbu-discussion' -or $reDiscuss.IsMatch($e.t)) { return 'discussion' }
+    if ($reCourt.IsMatch($e.t)) { return 'court' }
+    if ($e.k -eq 'rada' -or $e.k -eq 'kmu' -or $reLaw.IsMatch($e.t)) { return 'law' }
     if ($e.k -eq 'aub') { return 'aub' }
-    if ($e.k -eq 'rada' -or $e.k -eq 'kmu') { return 'law' }
-    if ($reLaw.IsMatch($t)) { return 'law' }
-    if ($e.k -like 'nbu*') { return 'nbu' }
+    if ($e.k -like 'nbu*' -or $e.k -eq 'official') { return 'nbu' }
     return 'media'
 }
 
-$comms = @()
-foreach ($c in $cfg.committees) {
-    $kw = @($c.keywords | ForEach-Object { [pscustomobject]@{ L=$_.label; R=(New-Object Regex ($_.pattern, $opts)); W=[int]$_.weight } })
-    $tagRe = if ($c.nbuTags) { New-Object Regex ($c.nbuTags, $opts) } else { $null }
-    $min = if ($c.minScore) { [int]$c.minScore } else { [int]$cfg.defaultMinScore }
-    $comms += [pscustomobject]@{ Id=$c.id; Kw=$kw; TagRe=$tagRe; Min=$min }
+# основи слів заголовка — щоб упізнати ту саму новину в різних виданнях
+$stop = @('україн','націо','банку','новий','нових','нові','після','через','щодо','який','якої','яких','мільй','млрд','року','2026','2027')
+function Get-Stems([string]$t) {
+    $h = @{}
+    $t = $t.ToLower() -replace 'нацбанк\w*|національн\w* банк\w*( україни)?', 'нбу' -replace 'фінансов\w* компані\w*', 'фінкомпаній' -replace 'штучн\w* інтелект\w*', 'шішка'
+    foreach ($m in [regex]::Matches($t, '[\p{L}\p{N}]{4,}')) {
+        $w = $m.Value; if ($w.Length -gt 5) { $w = $w.Substring(0, 5) }
+        if ($stop -notcontains $w) { $h[$w] = 1 }
+    }
+    return $h
+}
+function Test-Same($a, $b) {
+    if ([Math]::Abs(($a.Date - $b.Date).TotalDays) -gt 7) { return $false }
+    if ($a.Media -or $b.Media) { foreach ($r in $topics) { if ($r.IsMatch($a.E.t) -and $r.IsMatch($b.E.t)) { return $true } } }
+    $n = 0; foreach ($w in $a.Stems.Keys) { if ($b.Stems.ContainsKey($w)) { $n++ } }
+    $min = [Math]::Min($a.Stems.Count, $b.Stems.Count)
+    # два повідомлення одного відомства — різні новини, якщо заголовки не збігаються майже дослівно
+    if ($a.Rank -eq 3 -and $b.Rank -eq 3 -and $a.E.s -eq $b.E.s) { return ($min -ge 3 -and ($n / [Math]::Max($a.Stems.Count, $b.Stems.Count)) -ge 0.85) }
+    return ($n -ge 3 -and $min -gt 0 -and ($n / $min) -ge 0.5)
 }
 
-$windowCut = $now.AddDays(-[int]$cfg.windowDays)
-$sbI = New-Object Text.StringBuilder
-$nItems = 0; $nDropped = 0; $nEvents = 0
-$perCommittee = @{}
-foreach ($c in $comms) { $perCommittee[$c.Id] = 0 }
+# 1) кандидати
+$cands = New-Object System.Collections.ArrayList
 foreach ($key in $store.Keys) {
     $e = $store[$key]
-    $d = ParseD $e.d
-    $fsd = ParseD $e.fs
-    $ref = if ($d) { $d } else { $fsd }
-    $old = ($ref -lt $windowCut)
-    if ($old -and -not $reEvents.IsMatch($e.t)) { continue }
-    $text = "$($e.t) $($e.g)"
-    $skip = $false
-    foreach ($x in $exclude) { if ($x.IsMatch($text)) { $skip = $true; break } }
-    if ($skip) { $nDropped++; continue }
+    $d = ParseD $e.d; if (-not $d) { $d = ParseD $e.fs }
+    if (-not $d -or $d -lt $windowCut -or $d -gt $now.AddDays(1)) { continue }
     $isMedia = ($e.s -eq 'Медіа')
-    $bonus = 0
-    if ($isMedia) {
-        # медіа: лише про фінансовий сектор, без місцевих/нерелевантних видань
-        if (-not $reSector.IsMatch($e.t)) { $nDropped++; continue }
-        if ($e.p -and $reBlocked.IsMatch($e.p)) { $nDropped++; continue }
-        $mx = $false
-        if (-not $reEvents.IsMatch($e.t)) { foreach ($x in $mediaExclude) { if ($x.IsMatch($e.t)) { $mx = $true; break } } }
-        if ($mx) { $nDropped++; continue }
-        if ($e.p -and $reTrusted.IsMatch($e.p)) { $bonus = 2 }
-    }
-    if ($e.k -eq 'aub') { $bonus = 3 }
-    $evInfo = Get-EventInfo $e $d
-    if ($evInfo -and $isMedia -and -not $evInfo.up -and $evInfo.ev -and ([datetime]$evInfo.ev) -lt $today.AddDays(-3)) { $evInfo = $null }
-    if ($old -and -not ($evInfo -and $evInfo.up -and $evInfo.ev)) { continue }
-    $cat = Get-Category $e $evInfo
-    $rel = New-Object System.Collections.ArrayList
-    for ($ci = 0; $ci -lt $comms.Count; $ci++) {
-        $c = $comms[$ci]
-        $score = $bonus; $labels = @()
-        foreach ($k in $c.Kw) { if ($k.R.IsMatch($text)) { $score += $k.W; if ($k.W -gt 1) { $labels += $k.L } } }
-        if ($c.TagRe -and $e.g -and $c.TagRe.IsMatch($e.g)) { $score += 3; $labels += 'тег НБУ' }
-        $thr = if ($isMedia -and $cat -ne 'events') { [Math]::Max($c.Min, $mediaMin) } else { $c.Min }
-        if ($score -ge $thr -and $labels.Count -gt 0) {
-            [void]$rel.Add('[' + $ci + ',' + $score + ',' + (JS ($labels -join '; ')) + ']')
-            $perCommittee[$c.Id]++
-        }
-    }
-    $isEvent = ($cat -eq 'events')
-    # новини АУБ і заходи фінсектору показуємо, навіть якщо не прив'язані до конкретного комітету
-    if ($rel.Count -eq 0 -and -not $isEvent -and $e.k -ne 'aub') { continue }
-    if ($isEvent) { $nEvents++ }
-    $evJs = if ($evInfo) { ',"ev":' + (JS $evInfo.ev) + ',"up":' + $(if ($evInfo.up) { 'true' } else { 'false' }) } else { '' }
-    if ($nItems -gt 0) { [void]$sbI.Append(",`n") }
-    [void]$sbI.Append('{"t":' + (JS $e.t) + ',"u":' + (JS $e.u) + ',"d":' + (JS $e.d) + ',"fs":' + (JS $e.fs) + ',"s":' + (JS $e.s) + ',"p":' + (JS $e.p) + ',"c":"' + $cat + '"' + $evJs + ',"r":[' + ($rel -join ',') + ']}')
-    $nItems++
+    if ($isMedia -and -not ($e.p -and $reAllow.IsMatch($e.p))) { continue }
+    if ($reEvents.IsMatch($e.t)) { continue }   # заходи — лише з events.json
+    $skip = $false
+    foreach ($x in $exclude) { if ($x.IsMatch($e.t)) { $skip = $true; break } }
+    if ($skip) { continue }
+    $sig = 0
+    foreach ($s in $signals) { if ($s.R.IsMatch($e.t)) { $sig += $s.W } }
+    $sig = [Math]::Min($sig, 8)
+    # джерело: офіційне > пряме посилання > Google News
+    $rank = if (-not $isMedia) { 3 } elseif ($e.u -notlike '*news.google.com*') { 1 } else { 0 }
+    [void]$cands.Add([pscustomobject]@{ E=$e; Date=$d; Media=$isMedia; Sig=$sig; Rank=$rank; Stems=(Get-Stems $e.t); Rel=@{}; More=@{} })
 }
 
-# ---------- календар заходів, який ведуть вручну (events.json) ----------
+# 2) для кожного комітету: тема + бал -> злиття передруків -> найкращі N
+$perCommittee = @{}
+$chosen = New-Object System.Collections.ArrayList
+for ($ci = 0; $ci -lt $comms.Count; $ci++) {
+    $c = $comms[$ci]
+    $pool = New-Object System.Collections.ArrayList
+    foreach ($x in $cands) {
+        $t = $x.E.t
+        if (-not $c.Core.IsMatch($t)) { continue }
+        if ($c.Exclude -and $c.Exclude.IsMatch($t)) { continue }
+        if ($x.Media -and $c.Context -and -not $c.Context.IsMatch($t)) { continue }
+        $score = $x.Sig + $x.Rank
+        if ($c.Strong -and $c.Strong.IsMatch($t)) { $score += 3 }
+        $min = if ($x.Media) { [int]$cfg.minMedia } else { [int]$cfg.minOfficial }
+        # медіа без жодної ознаки «щось змінилося» — не для чату
+        if ($x.Media -and $x.Sig -lt 2) { continue }
+        if ($score -lt $min) { continue }
+        [void]$pool.Add([pscustomobject]@{ X=$x; S=$score; N=1 })
+    }
+    $leads = New-Object System.Collections.ArrayList
+    foreach ($p in ($pool | Sort-Object @{e={$_.X.Rank};Descending=$true}, @{e={$_.S};Descending=$true}, @{e={$_.X.Date}})) {
+        $dup = $null
+        foreach ($l in $leads) { if (Test-Same $p.X $l.X) { $dup = $l; break } }
+        if ($dup) { $dup.N++; if ($p.S -gt $dup.S) { $dup.S = $p.S } } else { [void]$leads.Add($p) }
+    }
+    # про що пишуть кілька видань — важливіше
+    $best = @($leads | Sort-Object @{e={$_.S + [Math]::Min($_.N - 1, 3)};Descending=$true}, @{e={$_.X.Date};Descending=$true} | Select-Object -First ([int]$cfg.maxPerCommittee))
+    foreach ($b in $best) {
+        if (-not $chosen.Contains($b.X)) { [void]$chosen.Add($b.X) }
+        $b.X.Rel[$ci] = $b.S + [Math]::Min($b.N - 1, 3)
+    }
+    $perCommittee[$c.Id] = $best.Count
+}
+
+$rows = New-Object System.Collections.ArrayList
+foreach ($x in $chosen) {
+    $e = $x.E
+    $rel = @($x.Rel.Keys | Sort-Object | ForEach-Object { "[$_,$($x.Rel[$_])]" }) -join ','
+    [void]$rows.Add('{"t":' + (JS $e.t) + ',"u":' + (JS $e.u) + ',"d":' + (JS (Fmt $x.Date)) + ',"fs":' + (JS $e.fs) + ',"s":' + (JS $e.s) + ',"p":' + (JS $e.p) + ',"c":"' + (Get-Category $e) + '","r":[' + $rel + ']}')
+}
+
+# ---------- заходи: лише перевірені вручну з events.json і лише найближчі ----------
+$evRows = New-Object System.Collections.ArrayList
 $evPath = Join-Path $Root 'events.json'
 if (Test-Path $evPath) {
     try {
-        $manual = Get-Content -Raw -Encoding UTF8 $evPath | ConvertFrom-Json
-        foreach ($m in @($manual.events)) {
+        foreach ($m in @((Get-Content -Raw -Encoding UTF8 $evPath | ConvertFrom-Json).events)) {
             if (-not $m.date -or -not $m.title) { continue }
             $start = [datetime]::ParseExact($m.date, 'yyyy-MM-dd', $Inv)
             $end = if ($m.end) { [datetime]::ParseExact($m.end, 'yyyy-MM-dd', $Inv) } else { $start }
-            if ($end -lt $today.AddDays(-1)) { continue }
+            if ($end -lt $today -or $start -gt $today.AddDays([int]$cfg.eventsAheadDays)) { continue }
             $ids = @($m.committees | Where-Object { $_ })
-            $rel = @()
-            for ($ci = 0; $ci -lt $comms.Count; $ci++) {
-                if ($ids.Count -eq 0 -or $ids -contains $comms[$ci].Id) { $rel += '[' + $ci + ',20,"календар заходів"]' }
-            }
-            $place = (@($m.organizer, $m.place) | Where-Object { $_ }) -join ' · '
-            $addedS = if ($m.added) { $m.added + 'T09:00' } else { '' }
-            if ($nItems -gt 0) { [void]$sbI.Append(",`n") }
-            [void]$sbI.Append('{"t":' + (JS $m.title) + ',"u":' + (JS $m.url) + ',"d":' + (JS ($start.ToString('yyyy-MM-dd') + 'T00:00')) + ',"fs":' + (JS $addedS) + ',"s":"Календар заходів","p":' + (JS $place) + ',"c":"events","ev":' + (JS $start.ToString('yyyy-MM-dd')) + ',"ee":' + (JS $(if ($m.end) { $m.end } else { '' })) + ',"up":true,"manual":true,"r":[' + ($rel -join ',') + ']}')
-            $nItems++; $nEvents++
+            $rel = @(for ($ci = 0; $ci -lt $comms.Count; $ci++) { if ($ids.Count -eq 0 -or $ids -contains $comms[$ci].Id) { $ci } }) -join ','
+            $place = (@($m.organizer, $m.place) | Where-Object { $_ }) -join ', '
+            [void]$evRows.Add('{"t":' + (JS $m.title) + ',"u":' + (JS $m.url) + ',"d":' + (JS $start.ToString('yyyy-MM-dd')) + ',"e":' + (JS $end.ToString('yyyy-MM-dd')) + ',"p":' + (JS $place) + ',"r":[' + $rel + ']}')
         }
     } catch { $errors += "events.json: $($_.Exception.Message)"; Write-Log "events.json — ПОМИЛКА: $($_.Exception.Message)" }
 }
-Write-Log "Відсіяно як нецікаве: $nDropped; заходів: $nEvents"
-$sbC = New-Object Text.StringBuilder
-$i = 0
-foreach ($c in $cfg.committees) {
-    if ($i -gt 0) { [void]$sbC.Append(',') }
-    [void]$sbC.Append('{"id":' + (JS $c.id) + ',"name":' + (JS $c.name) + ',"short":' + (JS $c.short) + ',"created":' + (JS $c.created) + '}')
-    $i++
-}
-$errJs = ($errors | ForEach-Object { JS $_ }) -join ','
-$dataJs = "window.PORTAL = {`n""title"":" + (JS $cfg.portalTitle) + ",`n""generated"":" + (JS $nowS) + ",`n""windowDays"":" + [int]$cfg.windowDays + ",`n""errors"":[" + $errJs + "],`n""committees"":[" + $sbC.ToString() + "],`n""items"":[`n" + $sbI.ToString() + "`n]};`n"
+
+$cRows = @($cfg.committees | ForEach-Object { '{"id":' + (JS $_.id) + ',"name":' + (JS $_.name) + ',"short":' + (JS $_.short) + ',"url":' + (JS $_.url) + '}' })
+$errJs = @($errors | ForEach-Object { JS $_ }) -join ','
+$dataJs = "window.PORTAL = {`n""title"":" + (JS $cfg.portalTitle) + ",`n""generated"":" + (JS $nowS) + ",`n""windowDays"":" + [int]$cfg.windowDays + ",`n""errors"":[" + $errJs + "],`n""committees"":[`n" + ($cRows -join ",`n") + "],`n""events"":[" + ($evRows -join ",`n") + "],`n""items"":[`n" + ($rows -join ",`n") + "`n]};`n"
 [IO.File]::WriteAllText((Join-Path $Root 'data.js'), $dataJs, (New-Object Text.UTF8Encoding $false))
 
 $secs = [int]((Get-Date) - $started).TotalSeconds
-Write-Log ("Готово за {0} с: у базі {1} записів (+{2} нових), на сайті {3}. По комітетах: {4}" -f $secs, $store.Count, $added, $nItems, (($perCommittee.Keys | Sort-Object | ForEach-Object { "$_=$($perCommittee[$_])" }) -join ', '))
+Write-Log ("Готово за {0} с: у базі {1} (+{2}), на сайті {3}, заходів {4}. По комітетах: {5}" -f $secs, $store.Count, $added, $rows.Count, $evRows.Count, (($perCommittee.Keys | Sort-Object | ForEach-Object { "$_=$($perCommittee[$_])" }) -join ', '))
 if ($errors) { Write-Log ("Помилки: " + ($errors -join ' | ')) }
 if ($Open) { Start-Process (Join-Path $Root 'index.html') }

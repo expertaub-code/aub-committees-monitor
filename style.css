@@ -2,7 +2,7 @@
 :root{
   --bg:#f3f6f7; --panel:#fff; --ink:#1f2024; --muted:#666; --line:#dcdcdc;
   --accent:#1f5a33; --accent-dark:#17442a; --accent-2:#e8f1eb; --new:#c2410c; --new-bg:#fff1e8;
-  --c-acts:#1e3a5f; --c-aub:#1f5a33; --c-discussion:#7c3aed; --c-law:#0e7490; --c-nbu:#2563eb; --c-events:#b45309; --c-media:#767676;
+  --c-acts:#1e3a5f; --c-aub:#1f5a33; --c-discussion:#7c3aed; --c-law:#0e7490; --c-nbu:#2563eb; --c-events:#b45309; --c-media:#666; --c-court:#9d174d;
 }
 *{box-sizing:border-box}
 body{margin:0;font-family:"Open Sans","Helvetica Neue",Helvetica,Arial,sans-serif;color:var(--ink);background:var(--bg);font-size:14px;line-height:1.45}
@@ -22,7 +22,6 @@ a{color:inherit}
 .nav-item span{flex:1}
 .nav-item:hover{background:var(--accent-2)}
 .nav-item.active{background:var(--accent);color:#fff}
-.nav-item .cnt{font-weight:600;font-size:11px;color:var(--muted)}
 .nav-item.active .cnt{color:#cfe3d5}
 .nav-item .newb{background:var(--new);color:#fff;font-size:10px;font-weight:700;border-radius:9px;padding:0 6px}
 .side-foot{margin:20px 10px 0;font-size:11px;color:var(--muted)}
@@ -33,15 +32,6 @@ h1{font-size:22px;margin:0 0 4px;font-weight:600}
 .sub{color:var(--muted);font-size:13px}
 h2{font-size:15px;margin:26px 0 10px;text-transform:uppercase;letter-spacing:.6px;color:var(--muted)}
 
-.tabs{display:flex;flex-wrap:wrap;gap:6px;margin:18px 0 12px;border-bottom:1px solid var(--line);padding-bottom:10px}
-.tab{border:1px solid var(--line);background:var(--panel);border-radius:18px;padding:5px 12px;cursor:pointer;font-size:13px;color:var(--ink)}
-.tab b{font-weight:600;color:var(--muted);margin-left:4px}
-.tab.active{background:var(--accent);border-color:var(--accent);color:#fff}
-.tab.active b{color:#cfe3d5}
-.controls{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:14px}
-.controls input[type=search]{flex:1;min-width:200px;padding:7px 10px;border:1px solid var(--line);border-radius:6px;font:inherit}
-.controls select{padding:6px 8px;border:1px solid var(--line);border-radius:6px;font:inherit;background:#fff}
-.controls label{font-size:13px;color:var(--muted);display:flex;gap:5px;align-items:center}
 .btn{border:1px solid var(--accent);background:#fff;color:var(--accent);border-radius:6px;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
 .btn:hover{background:var(--accent-2)}
 
@@ -53,24 +43,9 @@ h2{font-size:15px;margin:26px 0 10px;text-transform:uppercase;letter-spacing:.6p
 .cat{font-weight:600;font-size:11px;border-radius:4px;padding:1px 7px;color:#fff}
 .title{font-weight:600;color:var(--accent-dark);text-decoration:none;font-size:14.5px}
 .title:hover{text-decoration:underline}
-.chips{margin-top:4px}
-.chip{display:inline-block;font-size:11px;background:var(--accent-2);color:var(--accent-dark);border-radius:10px;padding:1px 8px;margin:2px 4px 0 0}
 .new{background:var(--new-bg);color:var(--new);font-weight:700;font-size:10px;border-radius:4px;padding:1px 6px;text-transform:uppercase}
-.score{font-size:11px;color:var(--muted)}
 .empty{background:var(--panel);border:1px dashed var(--line);border-radius:8px;padding:24px;text-align:center;color:var(--muted)}
 
-.top5 .item{border-left:3px solid var(--accent)}
-.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:12px}
-.card{background:var(--panel);border:1px solid var(--accent);border-radius:10px;padding:14px 16px;cursor:pointer;transition:box-shadow .15s}
-.card:hover{box-shadow:0 2px 12px rgba(31,90,51,.18)}
-.card h3{font-size:14px;margin:0 0 4px}
-.card .nums{display:flex;gap:14px;font-size:12px;color:var(--muted);margin-bottom:8px}
-.card .nums b{color:var(--ink);font-size:16px;margin-right:3px}
-.card .nums .n b{color:var(--new)}
-.card ul{margin:0;padding-left:16px;font-size:12.5px}
-.card li{margin:3px 0}
-.legend{display:flex;flex-wrap:wrap;gap:10px;font-size:12px;color:var(--muted);margin-top:8px}
-.legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:4px;vertical-align:-1px}
 .note{font-size:12px;color:var(--muted);margin-top:30px}
 .toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--ink);color:#fff;padding:8px 16px;border-radius:6px;font-size:13px;opacity:0;transition:opacity .2s;pointer-events:none}
 .toast.show{opacity:1}
@@ -88,6 +63,26 @@ h2{font-size:15px;margin:26px 0 10px;text-transform:uppercase;letter-spacing:.6p
 .evd{flex:none;width:64px;text-align:center;border:1px solid var(--accent);border-radius:6px;overflow:hidden;background:#fff}
 .evd b{display:block;background:var(--accent);color:#fff;font-family:Montserrat,Arial,sans-serif;font-size:18px;padding:4px 0}
 .evd span{display:block;font-size:11px;color:var(--accent-dark);padding:3px 2px;line-height:1.2}
-.evd.tbd{border-style:dashed}
-.evd.tbd span{padding:8px 2px;color:var(--muted)}
 .sub a{color:var(--accent);font-weight:600}
+
+/* добірка для чату */
+.controls{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin:16px 0}
+.seg{display:inline-flex;border:1px solid var(--accent);border-radius:6px;overflow:hidden}
+.seg button{border:0;background:#fff;color:var(--accent);font:inherit;font-size:13px;padding:7px 14px;cursor:pointer}
+.seg button+button{border-left:1px solid var(--accent)}
+.seg button[aria-pressed=true]{background:var(--accent);color:#fff}
+.btn.primary{background:var(--accent);color:#fff;padding:7px 16px;font-weight:600}
+.btn.primary:hover{background:var(--accent-dark)}
+.btn.small{flex:none;align-self:center;padding:5px 10px;font-size:12px}
+:focus-visible{outline:2px solid var(--new);outline-offset:2px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:12px;margin-top:18px}
+.card{display:block;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:14px 16px;text-decoration:none}
+.card:hover{border-color:var(--accent);box-shadow:0 2px 12px rgba(31,90,51,.14)}
+.card h3{font-size:15px;margin:0;color:var(--accent-dark)}
+.card .nums{font-size:12px;color:var(--muted);margin:2px 0 8px}
+.card ul{margin:0;padding-left:16px;font-size:13px}
+.card li{margin:5px 0}
+@media (max-width: 560px){
+  .item{flex-wrap:wrap}
+  .btn.small{margin-left:16px}
+}
