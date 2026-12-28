@@ -1,8 +1,8 @@
 window.PORTAL = {
 "title":"Новини для комітетів АУБ",
-"generated":"2026-12-28T07:51",
+"generated":"2026-12-28T10:52",
 "windowDays":21,
-"errors":["RSS Економічна правда: тимчасово недоступно","Google News «Фонд розвитку підприємництва»: тимчасово недоступно"],
+"errors":["RSS Економічна правда: тимчасово недоступно"],
 "committees":[
 {"id":"oblik","name":"Комітет АУБ з питань обліку, аудиту та оподаткування","short":"Облік, аудит, оподаткування","url":"https://aub.org.ua/working-body/komitet-aub-z-pitan-oblikuauditu-ta-opodatkuvannya/"},
 {"id":"nebank-kredyt","name":"Комітет з небанківського кредитування","short":"Небанківське кредитування","url":"https://aub.org.ua/working-body/komitet-z-nebankivskogo-kredituvannya/"},
@@ -66,6 +66,6 @@ window.PORTAL = {
 {"t":"Спрощено процедуру авторизації надавачів фінансових платіжних послуг","u":"https://bank.gov.ua/ua/news/all/sproscheno-protseduru-avtorizatsiyi-nadavachiv-finansovih-platijnih-poslug","d":"2026-12-15T16:13","fs":"2026-12-21T14:11","s":"НБУ","p":"Новини НБУ","c":"nbu","r":[[9,10]]},
 {"t":"Національний банк продовжує комплексний перегляд підходів до регулювання платіжного ринку","u":"https://bank.gov.ua/ua/news/all/natsionalniy-bank-prodovjuye-kompleksniy-pereglyad-pidhodiv-do-regulyuvannya-platijnogo-rinku","d":"2026-12-08T18:00","fs":"2026-12-21T14:11","s":"НБУ","p":"Новини НБУ","c":"nbu","r":[[9,10]]},
 {"t":"Про внесення змін до Інструкції про порядок відкриття та закриття рахунків користувачам надавачами платіжних послуг з обслуговування рахунків","u":"https://bank.gov.ua/ua/legislation/Resolution_11122026_139","d":"2026-12-11T12:00","fs":"2026-12-21T14:11","s":"НБУ","p":"Постанова № 139","c":"acts","r":[[9,9]]},
-{"t":"Нацбанк готує нові вимоги для учасників платіжного ринку: що передбачає проєкт","u":"https://news.google.com/rss/articles/CBMiwgFBVV95cUxOMS0yMWdZNzR6TG9LWmFWV0M1elVlcGM0SElaaExlVnJpUEwzZVdwckFGekpaXzAyNzdOWHZ2MlJCd0YyTzRsZ0NiekYxQ0VuRkpDVkVOdlgtZk91WVE3U1pKX0pOcmZ3bjFINl9xWmx1clJPRnlEVE1oNWgwZ01JdS0zeUJQczk3cmUzei1xMWMwTXBaS3pDMXZ3XzBxM0lKZXVzV0Nnd2tWRVhxYTdSNm5rRUw0T3FqSS1Gd3c0NUJRQQ?oc=5","d":"2026-12-09T10:00","fs":"2026-12-21T14:12","s":"Медіа","p":"Цензор.НЕТ","c":"media","r":[[9,9]]},
+{"t":"Паспорти продуктів і нові вимоги до ризиків: НБУ готує зміни для платіжного ринку","u":"https://news.google.com/rss/articles/CBMisAFBVV95cUxPSmJTaWdVYW9pejdMUC1DenpVVlgwUXg3OGluYlY0cWd6ZlJjd2JieUZPeVdpWlBKTlFZNkF4anNidi1vSmcyTmpsLWROMkN1MWZVbnRJempUVWpJQnJlTjlpaW0wbm1pZEl0Sm1jS3N6bmEwZXhQVTJmaERMRGdGMWloRmRUMlRsenhXQ2NwZEhPM2prNzgyTnFTd0xPbFQ5eENrTFRIZTROdmZIUEpNeg?oc=5","d":"2026-12-09T10:00","fs":"2026-12-21T14:12","s":"Медіа","p":"Delo.ua","c":"media","r":[[9,9]]},
 {"t":"У 2027 році заплановано виїзний моніторинг чотирьох об’єктів оверсайта","u":"https://bank.gov.ua/ua/news/all/u-2027-rotsi-zaplanovano-viyizniy-monitoring-chotiroh-obyektiv-oversayta","d":"2026-12-24T11:35","fs":"2026-12-24T13:36","s":"НБУ","p":"Новини НБУ","c":"nbu","r":[[9,7]]}
 ]};
