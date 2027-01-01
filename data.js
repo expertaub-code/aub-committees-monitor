@@ -1,6 +1,6 @@
 window.PORTAL = {
 "title":"Новини для комітетів АУБ",
-"generated":"2027-01-01T07:49",
+"generated":"2027-01-01T10:42",
 "windowDays":21,
 "errors":["RSS Економічна правда: тимчасово недоступно"],
 "committees":[
