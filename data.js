@@ -1,8 +1,8 @@
 window.PORTAL = {
 "title":"Новини для комітетів АУБ",
-"generated":"2027-01-02T13:22",
+"generated":"2027-01-02T16:26",
 "windowDays":21,
-"errors":["RSS Економічна правда: тимчасово недоступно","Google News «\"платіжних установ\" OR \"платіжна установа\"»: тимчасово недоступно"],
+"errors":["RSS Економічна правда: тимчасово недоступно","Google News «Укрфінжитло»: тимчасово недоступно"],
 "committees":[
 {"id":"oblik","name":"Комітет АУБ з питань обліку, аудиту та оподаткування","short":"Облік, аудит, оподаткування","url":"https://aub.org.ua/working-body/komitet-aub-z-pitan-oblikuauditu-ta-opodatkuvannya/"},
 {"id":"nebank-kredyt","name":"Комітет з небанківського кредитування","short":"Небанківське кредитування","url":"https://aub.org.ua/working-body/komitet-z-nebankivskogo-kredituvannya/"},
